@@ -101,10 +101,11 @@
   // ---------- screens ----------
   const head = t => `<header class="plain"><div class="bar"><h1>${t}</h1>${tools()}</div></header>`;
   const tools = () => `<button data-do="refresh" class="${busy ? 'spin' : ''}" aria-label="Refresh">${icon('refresh')}</button><button data-do="settings" aria-label="Settings">${icon('more')}</button>`;
+  const kind = x => (x.genre ? `${x.format}, ${x.genre}` : x.format); // "Tota, mystery"
   const amount = x => (x.platform === 'instagram' ? x.reach : x.views);
   function row(x, max) {
     const v = amount(x), old = x.age > 72, ready = v !== null && (x.platform !== 'instagram' || x.counted);
-    return `<li><button class="reel" data-reel="${esc(x.id)}"><span class="top"><h3>${esc(x.title)}</h3>${ready ? `<span class="n">${n(v)} <small>${x.platform === 'instagram' ? 'people' : v === 1 ? 'view' : 'views'}</small></span>` : `<span class="none">${old ? 'No numbers' : 'Too new'}</span>`}</span><span class="small mute">${esc(x.format)}, ${near(x.day)}</span>${ready && v > 0 ? `<span class="track"><span class="fill" data-w="${(v / max * 100).toFixed(1)}"></span></span>` : ''}</button></li>`;
+    return `<li><button class="reel" data-reel="${esc(x.id)}"><span class="top"><h3>${esc(x.title)}</h3>${ready ? `<span class="n">${n(v)} <small>${x.platform === 'instagram' ? 'people' : v === 1 ? 'view' : 'views'}</small></span>` : `<span class="none">${old ? 'No numbers' : 'Too new'}</span>`}</span><span class="small mute">${esc(kind(x))}, ${near(x.day)}</span>${ready && v > 0 ? `<span class="track"><span class="fill" data-w="${(v / max * 100).toFixed(1)}"></span></span>` : ''}</button></li>`;
   }
   const list = a => { const max = Math.max(1, ...a.map(x => amount(x) || 0)); return `<ul class="reels">${a.map(x => row(x, max)).join('')}</ul>`; };
 
@@ -164,7 +165,7 @@
     const ig = x.platform === 'instagram' && x.counted ? x : null, fact = (l, v, u) => (v === null || v === undefined ? '' : `<div><dt>${l}</dt><dd>${n(v)}${u || ''}</dd></div>`);
     const g = (M.growth[id] || []), span = h => (h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`), far = g.length ? g[g.length - 1][0] : 0;
     const others = ['youtube', 'facebook'].map(p => all.find(o => o.platform === p)).filter(Boolean);
-    open(esc(x.title), `<p class="mute">${esc(x.format)}, ${near(x.day)} at ${clock(x.time)}${x.length ? `, ${x.length} seconds` : ''}</p>${x.note ? `<p class="prose">${esc(x.note)}</p>` : ''}`
+    open(esc(x.title), `<p class="mute">${esc(kind(x))}, ${near(x.day)} at ${clock(x.time)}${x.length ? `, ${x.length} seconds` : ''}</p>${x.note ? `<p class="prose">${esc(x.note)}</p>` : ''}`
       + (ig ? `<h3>Instagram</h3><dl class="facts">${fact('People reached', x.reach)}${fact('Views', x.views)}${fact('Likes', x.likes)}${fact('Shares', x.shares)}${fact('Saves', x.saves)}${fact('Comments', x.comments)}${fact('Stayed past 3 sec', x.hold, '%')}${fact('Watched on average', x.watched, '%')}${fact('Average watch', x.watch, ' s')}</dl>` : '')
       + (ig && g.length > 1 ? `<h3>How it grew</h3>${chart('grow', g.map(([h, v]) => ({ x: span(h), v, tip: `After ${span(h)}: ${n(v)} people` })), 'line', `People reached over time, now ${g[g.length - 1][1]}`, [0, g.length - 1], g.map(([h]) => (h - g[0][0]) / (far - g[0][0] || 1)))}${table(['After', 'People reached'], g.map(([h, v]) => [span(h), n(v)]))}` : '')
       + (others.length ? `<h3>Elsewhere</h3><table><tbody>${others.map(o => `<tr><td>${L.PLATFORM[o.platform]}</td><td>${o.views === null ? (o.age > 72 ? 'No numbers' : 'Too new') : `${n(o.views)} ${o.views === 1 ? 'view' : 'views'}`}</td></tr>`).join('')}</tbody></table><div class="links">${others.filter(o => o.link).map(o => `<a class="btn" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">Open on ${L.PLATFORM[o.platform]}</a>`).join('')}</div>` : ''));

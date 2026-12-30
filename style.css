@@ -1,11 +1,11 @@
 /* Amber belongs to Tota. Green belongs to the data. Everything else is navy ink on white. */
 :root{
   --amber:#ffaf20;--on-amber:#12213d;--page:#eef1f6;--panel:#fff;--sunk:#e6eaf1;--ink:#12213d;--mute:#55617a;--line:#dce1ea;
-  --data:#1b9a45;--data-soft:#d5eedd;--bubble:#fff;--on-bubble:#12213d;
+  --data:#1b9a45;--data-soft:#d5eedd;--bubble:#fff;--on-bubble:#12213d;--bad:#b3261e;
   color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){:root{
-  --page:#0b1426;--panel:#14203a;--sunk:#22304e;--ink:#edf1f9;--mute:#a4b0c7;--line:#26355a;--data:#2fb45a;--data-soft:#1b4234;
+  --page:#0b1426;--panel:#14203a;--sunk:#22304e;--ink:#edf1f9;--mute:#a4b0c7;--line:#26355a;--data:#2fb45a;--data-soft:#1b4234;--bad:#ff9d94;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%}
@@ -112,6 +112,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 system-ui,Roboto,"
 .next{margin-top:8px;padding-left:20px}
 .next li{padding:4px 0}
 
+.tool .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.tool .state{font-size:15px;font-weight:600;white-space:nowrap}
+.tool .state.out{color:var(--bad)}
+.limit{margin-top:14px;font-variant-numeric:tabular-nums}
+.gauge{height:10px;margin-top:7px;border-radius:5px;background:var(--data-soft);overflow:hidden}
+.gauge span{display:block;height:100%;background:var(--data);border-radius:0 4px 4px 0}
+.tool .reset{margin-top:12px}
+.tool .reset+.small,.tool details+.small{margin-top:8px}
+
 .prose{font-size:17px;line-height:1.55;margin-top:8px;max-width:65ch;overflow-wrap:anywhere}
 
 /* One reel, settings */
@@ -137,10 +146,9 @@ dialog::backdrop{background:rgba(9,16,32,.55)}
 .start li{padding:5px 0}
 label{display:block;font-weight:600;margin-top:16px}
 input{display:block;width:100%;min-height:48px;margin-top:6px;padding:0 14px;border:1px solid var(--mute);border-radius:10px;background:var(--panel);font-size:16px}
-.err{margin-top:12px;font-weight:600;color:#b3261e}
+.err{margin-top:12px;font-weight:600;color:var(--bad)}
 .start form .btn,.wide{width:100%;margin-top:18px;min-height:50px}
 .start form+p,.wide+p{margin-top:14px}
-@media (prefers-color-scheme:dark){.err{color:#ff9d94}}
 
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav:not([hidden]){display:flex;justify-content:center}

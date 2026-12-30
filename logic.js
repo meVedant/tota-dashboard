@@ -128,13 +128,34 @@
     return out;
   }
 
+  /* What the bot last read about each AI tool's free limit (state/ai_limits.json). Missing or broken: null, the rest still shows. */
+  function limits(t) {
+    let d; try { d = JSON.parse(t); } catch (e) { return null; }
+    if (!d || !Array.isArray(d.tools)) return null;
+    const time = v => { const ms = Date.parse(v); return Number.isFinite(ms) ? ms : null; };
+    return { free: Array.isArray(d.free) ? d.free : [], tools: d.tools.map(x => ({ id: x.id, name: x.name, job: x.job, state: x.state, counted: x.how === 'counted', reset: x.reset, needs: x.needs || '', note: x.note || '', back: time(x.resets_at), readAt: time(x.read_at),
+      bars: (x.bars || []).filter(b => num(b.limit) > 0).map(b => { const left = Math.max(0, b.limit - b.used); return { label: b.label, unit: b.unit, limit: b.limit, left, pct: Math.min(100, left / b.limit * 100), back: time(b.resets_at) }; }) })) };
+  }
+  const span = ms => { const m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h >= 10 ? `${Math.round(m / 60)} hours` : h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
+  const at = (ms, now) => { // "1:30 pm tomorrow", in India time
+    const d = new Date(ms + 5.5 * 36e5), h = d.getUTCHours(), day = dayOf(ms), t = `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+    return t + (day === dayOf(now) ? ' today' : day === addDays(dayOf(now), 1) ? ' tomorrow' : day === addDays(dayOf(now), -1) ? ' yesterday' : ` on ${day.slice(8)}/${day.slice(5, 7)}`);
+  };
+  function resetLine(x, now) {
+    if (x.back === null) return x.bars.length && x.bars.every(b => b.left === b.limit) ? 'Nothing used, so there is nothing to reset.' : '';
+    if (x.back <= now) return x.state === 'out' ? `Was due back at ${at(x.back, now)}. The next hourly check will confirm it.` : `Should be full again since ${at(x.back, now)}.`;
+    const t = `${at(x.back, now)}, in ${span(x.back - now)}`;
+    if (x.state === 'out') return x.reset === 'fixed' ? `Resets at ${t}.` : `Back around ${t}.`;
+    return x.reset === 'rolling' ? `All of it is back by ${t}, if nothing more is used.` : `Resets at ${t}.`;
+  }
+
   /* files: {posts, stats, meta, queue, config, report} as text; facts: reportFacts of every past report, oldest first */
   function build(files, facts, nowMs) {
     const { list, savedAt } = posts(csv(files.posts)), meta = JSON.parse(files.meta), queue = JSON.parse(files.queue), acc = account(facts), cfg = config(files.config);
     const kind = Object.fromEntries(queue.map(q => [q.id, genre(q.genre)])); for (const x of list) x.genre = kind[x.id] || ''; // horror, comedy...
     const f = acc.filter(d => d.followers !== null), last = f[f.length - 1], prev = f[f.length - 2];
     return { savedAt, list, growth: growth(csv(files.stats)), account: acc, followers: last ? last.followers : null, change: last && prev ? last.followers - prev.followers : null,
-      formats: formats(cfg, meta, list), review: review(files.report), needs: needs({ queue, meta, savedAt }, nowMs) };
+      formats: formats(cfg, meta, list), review: review(files.report), needs: needs({ queue, meta, savedAt }, nowMs), limits: limits(files.limits) };
   }
 
   /* What Tota says at the top: followers first, then the one reel worth knowing about. */
@@ -147,6 +168,6 @@
     return out;
   }
 
-  const api = { csv, posts, growth, reportFacts, account, review, config, formats, needs, build, headline, label, genre, median, dayOf, addDays, PLATFORM };
+  const api = { csv, posts, growth, reportFacts, account, review, config, formats, needs, limits, resetLine, at, build, headline, label, genre, median, dayOf, addDays, PLATFORM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(this);

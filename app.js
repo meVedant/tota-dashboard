@@ -4,7 +4,7 @@
   const L = window.Logic, $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav'), sheet = $('#sheet');
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = v => v.toLocaleString('en-IN');
-  const FILES = { posts: 'state/posts.csv', stats: 'state/stats_history.csv', meta: 'state/meta.json', queue: 'state/queue.json', config: 'config.yaml', report: 'state/daily_report.md' };
+  const FILES = { posts: 'state/posts.csv', stats: 'state/stats_history.csv', meta: 'state/meta.json', queue: 'state/queue.json', config: 'config.yaml', report: 'state/daily_report.md', limits: 'state/ai_limits.json' };
   const VER = 1;
 
   // ---------- kept on this device ----------
@@ -30,7 +30,7 @@
     : s === 403 || s === 429 ? 'GitHub said no. Check that the key has Contents: Read-only, or try again in a while.' : 'GitHub is not answering. Try again in a while.');
 
   async function fetchAll(k) {
-    const names = Object.keys(FILES), texts = await Promise.all(names.map(f => api('/contents/' + FILES[f], true, k)));
+    const names = Object.keys(FILES), texts = await Promise.all(names.map(f => api('/contents/' + FILES[f], true, k).catch(e => { if (f === 'limits' && e.status === 404) return ''; throw e; }))); // no limits yet: the rest still shows
     const files = Object.fromEntries(names.map((f, i) => [f, texts[i]]));
     // followers per day come from every past version of the daily report; each version is read once and remembered
     const old = get('facts', []), known = new Map(old), fresh = [];
@@ -57,7 +57,7 @@
   // ---------- small pieces ----------
   const ICON = {
     today: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>', reels: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10.5 9.5v5l4-2.5z"/>',
-    formats: '<path d="M5 20V10M12 20V4M19 20v-7"/>', review: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>',
+    formats: '<path d="M5 20V10M12 20V4M19 20v-7"/>', review: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>', tools: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>',
     more: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>' };
   const icon = k => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
   const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -141,6 +141,23 @@
       + (R.sure ? `<section class="panel"><h2>How sure the bot is</h2><p class="prose">${esc(R.sure[0].toUpperCase() + R.sure.slice(1))}</p></section>` : '')
       + (R.full ? `<section class="panel"><details><summary>Read the full report</summary><pre>${esc(R.full)}</pre></details></section>` : '');
   }
+  const HOW = {
+    cloudflare: { url: 'https://dash.cloudflare.com/profile/api-tokens', open: 'Open Cloudflare tokens', steps: ['Tap the three dots next to the token the bot uses, then Edit.', 'Add a permission: Account, Account Analytics, Read.', 'Tap Continue to summary, then Update token.'] },
+    huggingface: { url: 'https://huggingface.co/settings/tokens', open: 'Open Hugging Face tokens', steps: ['Open the menu next to the token the bot uses, then Edit permissions.', 'Under Billing, tick Read billing usage and payment method status.', 'Save.'] } };
+  function limits() {
+    const D = M.limits, now = Date.now(); if (!D) return head('AI tools') + '<section class="panel"><p class="mute">The bot has not checked its AI tools yet. It checks once an hour.</p></section>';
+    const state = { ok: 'Working', out: 'Used up', unknown: 'Not known' };
+    const tool = x => {
+      const how = HOW[x.needs], line = L.resetLine(x, now);
+      return `<section class="panel tool"><div class="top"><h2>${esc(x.name)}</h2><span class="state${x.state === 'out' ? ' out' : ''}">${state[x.state] || state.unknown}</span></div><p class="mute small">${esc(x.job)}</p>`
+        + x.bars.map(b => `<div class="limit"><div class="top"><span>${esc(b.label)}</span><span><b>${n(Math.round(b.left))}</b> of ${n(b.limit)} left</span></div><div class="gauge" role="meter" aria-label="${esc(x.name)}, ${esc(b.label)}, left" aria-valuemin="0" aria-valuemax="${b.limit}" aria-valuenow="${Math.round(b.left)}"><span data-w="${b.pct.toFixed(1)}"></span></div></div>`).join('')
+        + (line ? `<p class="reset">${esc(line)}</p>` : '')
+        + (how ? `<p class="reset">The exact amount needs one more permission on the bot's key.</p><details><summary>How to add it</summary><ol class="next">${how.steps.map(s => `<li>${s}</li>`).join('')}</ol><p class="mute small">The key itself stays the same. The bar shows up after the next hourly check.</p><div class="links"><a class="btn" href="${how.url}" target="_blank" rel="noopener noreferrer">${how.open}</a></div></details>` : '')
+        + (x.note ? `<p class="mute small">${esc(x.note)}</p>` : '') + (x.readAt && !x.counted ? `<p class="mute small">Checked at ${L.at(x.readAt, now)}.</p>` : '') + '</section>';
+    };
+    return head('AI tools') + D.tools.map(tool).join('')
+      + (D.free.length ? `<section class="panel"><h2>No daily limit</h2><table><tbody>${D.free.map(x => `<tr><td>${esc(x.name)}</td><td class="mute">${esc(x.job)}</td></tr>`).join('')}</tbody></table></section>` : '');
+  }
   function start() {
     const host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] + '/' : '';
     return `<div class="hero start"><div class="bar"><h1>Tota Bolta</h1></div><div class="say"><div class="bubble"><p>${rekey ? 'Give me a new key and I can read your numbers again.' : 'Give me a key to your reel numbers. You do this once.'}</p></div><img src="tota.webp" alt="" width="148" height="151"></div>
@@ -149,7 +166,7 @@
   }
   const waiting = () => `<div class="hero start"><div class="bar"><h1>Tota Bolta</h1></div><div class="say"><div class="bubble"><p>${problem ? esc(problem) : 'Getting your numbers.'}</p></div><img src="tota.webp" alt="" width="148" height="151"></div>${problem ? `<div class="links"><button class="btn main" data-do="${badKey ? 'rekey">Enter a new key' : 'retry">Try again'}</button><button class="btn" data-do="settings">Settings</button></div>` : ''}</div>`;
 
-  const TABS = { today, reels, formats, review }, NAME = { today: 'Today', reels: 'Reels', formats: 'Formats', review: 'Review' };
+  const TABS = { today, reels, formats, review, tools: limits }, NAME = { today: 'Today', reels: 'Reels', formats: 'Formats', review: 'Review', tools: 'AI tools' };
   function draw() {
     const ready = key && M && !rekey; nav.hidden = !ready;
     const y = scrollY; view.innerHTML = !key || rekey ? start() : !M ? waiting() : TABS[tab](); scrollTo(0, y);

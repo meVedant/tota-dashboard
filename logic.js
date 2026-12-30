@@ -2,7 +2,10 @@
 (function (root) {
   'use strict';
   const LABEL = { kyun: 'Kyun mystery', scenario: 'Scenario', cards: 'Myth ya Sach', kahani: 'Kahani', versus: 'Versus', freealt: 'Free alternative',
-    howmade: "How it's made", trend: 'Trend', top3: 'Top 3', comedy: 'Comedy', pov: 'POV', explain: 'Explainer' };
+    howmade: "How it's made", trend: 'Trend', top3: 'Top 3', comedy: 'Comedy', pov: 'POV', character: 'Tota', skit: 'Family skit', explain: 'Explainer', illusion: 'Eye illusion',
+    animal: 'Cartoon animal', attitude: 'Things with attitude', react: 'Reaction', process: 'Rangoli' };
+  const GENRE = { scifi: 'sci-fi', emotion: 'emotional' }; // the others read well as they are
+  const genre = g => GENRE[g] || String(g || '').toLowerCase();
   const label = l => LABEL[l] || (l ? l[0].toUpperCase() + l.slice(1).replace(/_/g, ' ') : 'Other');
   const PLATFORM = { instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook' };
   const JUDGE = 5; // reels per format before it can be judged (min_posts_to_judge in the bot)
@@ -109,7 +112,7 @@
   }
 
   /* Things only Vedant can do. Each has a stable id, so "Done" hides that one for good. */
-  function needs({ list, queue, meta, savedAt }, nowMs) {
+  function needs({ queue, meta, savedAt }, nowMs) {
     const out = [], fresh = iso => nowMs - Date.parse(iso) < 7 * DAY;
     if (savedAt && nowMs - Date.parse(savedAt) > 30 * 36e5) out.push({ id: 'late-' + savedAt, title: 'No new numbers today', text: "The bot's morning run may have failed. Check the last runs on GitHub." });
     if (meta.paused) out.push({ id: 'paused', title: 'The bot is paused', text: 'Send /resume to the bot in Telegram when you want new posts.', keep: true });
@@ -119,17 +122,19 @@
       for (const [p, v] of bad) out.push({ id: q.id + ':' + p, title: `Not on ${PLATFORM[p] || p}: ${q.title}`, text: `${String(v).slice(6).trim().replace(/^./, c => c.toUpperCase()).replace(/;/g, '.').replace(/\. (\w)/g, (m, c) => '. ' + c.toUpperCase()).slice(0, 220)}. Save the video from Telegram and upload it by hand.` });
       if (q.status === 'failed' && !bad.length) out.push({ id: q.id, title: `Not posted: ${q.title}`, text: String(q.error || 'The bot could not post this reel.').slice(0, 220) });
     }
-    const dark = list.filter(x => x.platform === 'youtube' && x.views === null && nowMs - Date.parse(x.at) > 3 * DAY);
-    if (dark.length) out.push({ id: 'yt-' + dark.length + '-' + dark[0].id, title: `${dark.length} older ${dark.length === 1 ? 'Short shows' : 'Shorts show'} no numbers`, text: `Open YouTube Studio, Content, Visibility and make them Public if they are private: ${dark.map(x => x.title).join(', ')}.` });
+    // Only what YouTube itself told the bot. A Short with no numbers is often public and simply not watched yet.
+    const dark = queue.filter(q => q.status === 'posted' && q.yt_privacy && q.yt_privacy !== 'public');
+    if (dark.length) out.push({ id: 'yt-' + dark.length + '-' + dark[dark.length - 1].id, title: `${dark.length} ${dark.length === 1 ? 'Short is' : 'Shorts are'} not public`, text: `Open YouTube Studio, Content, Visibility and make ${dark.length === 1 ? 'it' : 'them'} Public: ${dark.map(q => q.title).join(', ')}.` });
     return out;
   }
 
   /* files: {posts, stats, meta, queue, config, report} as text; facts: reportFacts of every past report, oldest first */
   function build(files, facts, nowMs) {
     const { list, savedAt } = posts(csv(files.posts)), meta = JSON.parse(files.meta), queue = JSON.parse(files.queue), acc = account(facts), cfg = config(files.config);
+    const kind = Object.fromEntries(queue.map(q => [q.id, genre(q.genre)])); for (const x of list) x.genre = kind[x.id] || ''; // horror, comedy...
     const f = acc.filter(d => d.followers !== null), last = f[f.length - 1], prev = f[f.length - 2];
     return { savedAt, list, growth: growth(csv(files.stats)), account: acc, followers: last ? last.followers : null, change: last && prev ? last.followers - prev.followers : null,
-      formats: formats(cfg, meta, list), review: review(files.report), needs: needs({ list, queue, meta, savedAt }, nowMs) };
+      formats: formats(cfg, meta, list), review: review(files.report), needs: needs({ queue, meta, savedAt }, nowMs) };
   }
 
   /* What Tota says at the top: followers first, then the one reel worth knowing about. */
@@ -142,6 +147,6 @@
     return out;
   }
 
-  const api = { csv, posts, growth, reportFacts, account, review, config, formats, needs, build, headline, label, median, dayOf, addDays, PLATFORM };
+  const api = { csv, posts, growth, reportFacts, account, review, config, formats, needs, build, headline, label, genre, median, dayOf, addDays, PLATFORM };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(this);
